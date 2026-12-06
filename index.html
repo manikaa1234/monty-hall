@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monty Hall Doors</title>
+<meta name="description" content="Play the Monty Hall problem with 3, 4, 10, 100 or 1,000 doors, or let the computer play thousands of games. From Arguelings.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Instrument+Sans:wght@400;500;600&family=DM+Mono:wght@400;500&display=swap">
+<style>
+:root {
+  color-scheme: light;
+  --bg: #EEF2F9; --surface: #FFFFFF; --ink: #141D36; --muted: #56627F; --line: #D3DBEA;
+  --door: #2B55D4; --door-edge: #1B3A9C; --on-door: #FFFFFF;
+  --pick: #F4B321; --pick-edge: #B57C00; --on-pick: #2A1E00;
+  --open: #DFE5F0; --open-ink: #8792AD;
+  --win: #14855A; --win-bg: #DDF3E9; --lose: #C33A32; --lose-bg: #FBE3E1;
+  --stay: #B57C00; --switch: #2B55D4; --car: #B57C00;
+  --font-display: 'Bricolage Grotesque', 'Trebuchet MS', system-ui, sans-serif;
+  --font-body: 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-data: 'DM Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #10172A; --surface: #19223A; --ink: #EAF0FB; --muted: #9DA9C6; --line: #2B3653;
+    --door: #4A74EE; --door-edge: #2C50BD; --on-door: #FFFFFF;
+    --pick: #F4B321; --pick-edge: #FFD46B; --on-pick: #2A1E00;
+    --open: #1F2942; --open-ink: #6F7C9C;
+    --win: #4CC796; --win-bg: #143528; --lose: #F0766E; --lose-bg: #3A1B1C;
+    --stay: #F4B321; --switch: #7FA0FF; --car: #F4B321;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #10172A; --surface: #19223A; --ink: #EAF0FB; --muted: #9DA9C6; --line: #2B3653;
+  --door: #4A74EE; --door-edge: #2C50BD; --on-door: #FFFFFF;
+  --pick: #F4B321; --pick-edge: #FFD46B; --on-pick: #2A1E00;
+  --open: #1F2942; --open-ink: #6F7C9C;
+  --win: #4CC796; --win-bg: #143528; --lose: #F0766E; --lose-bg: #3A1B1C;
+  --stay: #F4B321; --switch: #7FA0FF; --car: #F4B321;
+  color-scheme: dark;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 17px; line-height: 1.5; }
+.wrap { max-width: 1160px; margin-inline: auto; padding: 28px 16px 56px; display: flex; flex-direction: column; gap: 26px; }
+@media (min-width: 720px) { .wrap { padding-inline: 32px; } }
+
+.top { display: flex; flex-direction: column; gap: 14px; }
+h1 { font-family: var(--font-display); font-weight: 800; font-size: clamp(1.9rem, 4.6vw, 3.1rem); line-height: 1.05; letter-spacing: -0.02em; margin: 0; text-wrap: balance; }
+.door-chip { display: inline-block; position: relative; background: var(--door); color: var(--on-door); border: 3px solid var(--door-edge); border-radius: 6px 6px 2px 2px; padding: 0.02em 0.5em 0.02em 0.28em; font-variant-numeric: tabular-nums; }
+.door-chip::after { content: ''; position: absolute; right: 0.16em; top: 52%; width: 0.16em; height: 0.16em; border-radius: 50%; background: var(--pick); }
+.lede { margin: 0; max-width: 64ch; color: var(--muted); font-size: 1.08rem; }
+.setup { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.label { font-family: var(--font-data); font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+
+.seg { display: inline-flex; flex-wrap: wrap; border: 2px solid var(--ink); border-radius: 8px; overflow: hidden; }
+.seg button { font: 500 0.95rem var(--font-data); background: transparent; color: var(--ink); border: 0; padding: 9px 14px; min-height: 44px; cursor: pointer; }
+.seg button + button { border-left: 2px solid var(--ink); }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.seg.big button { font-size: 1.05rem; padding: 10px 18px; min-width: 64px; }
+.btn { font: 600 1rem var(--font-body); border: 2px solid var(--ink); border-radius: 8px; padding: 11px 18px; min-height: 44px; background: var(--ink); color: var(--bg); cursor: pointer; }
+.btn.stay { background: var(--pick); color: var(--on-pick); border-color: var(--pick-edge); }
+.btn.switch { background: var(--door); color: var(--on-door); border-color: var(--door-edge); }
+.btn.ghost { background: transparent; color: var(--ink); }
+.btn.mid { font-size: 1rem; padding: 8px 16px; }
+.btn.small { font-size: 0.88rem; padding: 6px 12px; min-height: 38px; }
+.btn:hover, .seg button:hover { filter: brightness(1.08); }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+input[type="number"] { font: 500 1rem var(--font-data); width: 7.5rem; padding: 10px; min-height: 44px; border: 2px solid var(--ink); border-radius: 8px; background: var(--surface); color: var(--ink); }
+
+.layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 36px; }
+@media (min-width: 900px) { .layout { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 48px; align-items: start; } }
+.stage { display: flex; flex-direction: column; gap: 16px; min-width: 0; container-type: inline-size; }
+.side { display: flex; flex-direction: column; gap: 30px; min-width: 0; }
+
+.banner { background: var(--surface); border: 2px solid var(--ink); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; min-height: 5.6rem; }
+.banner .msg { margin: 0; font-size: 1.08rem; font-weight: 500; }
+.banner[data-state="win"] { background: var(--win-bg); border-color: var(--win); }
+.banner[data-state="win"] .label { color: var(--win); }
+.banner[data-state="lose"] { background: var(--lose-bg); border-color: var(--lose); }
+.banner[data-state="lose"] .label { color: var(--lose); }
+
+.strip { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.slot { display: flex; align-items: center; gap: 14px; min-width: 0; background: var(--surface); border: 2px solid var(--line); border-radius: 10px; padding: 12px; }
+.slot-text { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; }
+.slot-name { font-family: var(--font-display); font-weight: 600; font-size: 1.15rem; line-height: 1.25; }
+.slot-act { min-height: 44px; display: flex; align-items: center; }
+.tag { font: 500 0.75rem var(--font-data); letter-spacing: 0.06em; text-transform: uppercase; border: 2px solid var(--ink); border-radius: 999px; padding: 2px 9px; }
+.door { position: relative; flex: none; width: 64px; aspect-ratio: 3 / 4; display: grid; place-items: center; background: var(--door); color: var(--on-door); border: 3px solid var(--door-edge); border-radius: 6px 6px 2px 2px; font: 500 15px var(--font-data); font-variant-numeric: tabular-nums; }
+.door::after { content: ''; position: absolute; right: 9%; top: 52%; width: 10%; aspect-ratio: 1; border-radius: 50%; background: var(--pick); }
+.door .glyph { display: none; width: 66%; height: auto; }
+.door.is-empty { background: transparent; border-style: dashed; border-color: var(--muted); color: var(--muted); }
+.door.is-empty::after { display: none; }
+.door.is-pick { background: var(--pick); border-color: var(--pick-edge); color: var(--on-pick); }
+.door.is-pick::after { background: var(--on-pick); }
+.door.is-open { background: var(--open); border-color: var(--line); color: var(--open-ink); }
+.door.is-open::after { display: none; }
+.door.is-open .num { display: none; }
+.door.is-open .glyph { display: block; }
+.door.is-open.has-car { background: var(--surface); border-color: var(--car); }
+.door.is-final { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; min-height: 50px; }
+.actions form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.err { color: var(--lose); font-size: 0.92rem; font-weight: 500; }
+
+/* The wall: small games get big numbered doors, big games get a grid of tiles */
+.wall { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: var(--gap, 2px); }
+.tile { position: relative; aspect-ratio: 3 / 4; padding: 0; border: 0; border-radius: 2px 2px 0 0; background: var(--door); color: var(--on-door); cursor: pointer; transition: background-color .2s; display: grid; place-items: center; font: 500 var(--fs, 10px) var(--font-data); font-variant-numeric: tabular-nums; }
+.tile:not(:disabled):hover { background: var(--pick); color: var(--on-pick); }
+.tile:disabled { cursor: default; }
+.tile.is-open { background: var(--open); color: var(--open-ink); }
+.tile.is-pick { background: var(--pick); color: var(--on-pick); }
+.tile.is-keep { background: var(--door); color: var(--on-door); }
+.tile.has-car { background: var(--car); color: var(--on-pick); }
+.tile .glyph { display: none; width: 60%; height: auto; }
+.tile .n { pointer-events: none; }
+.wall.tiny .tile.is-mark { transform: scale(1.9); z-index: 2; box-shadow: 0 0 0 1.5px var(--bg), 0 0 0 3px var(--muted); }
+.wall.tiny .tile.is-mark.is-live, .wall.tiny .tile.is-final { box-shadow: 0 0 0 1.5px var(--bg), 0 0 0 3px var(--ink); }
+.wall.mid .tile.is-mark { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink); z-index: 2; }
+.wall.mid .tile.is-final { box-shadow: 0 0 0 2px var(--bg), 0 0 0 5px var(--ink); }
+.wall.large { max-width: calc(var(--cols) * 150px); width: 100%; margin-inline: auto; }
+.wall.large .tile { border: 4px solid var(--door-edge); border-radius: 10px 10px 4px 4px; }
+.wall.large .tile::after { content: ''; position: absolute; right: 10%; top: 52%; width: 8%; aspect-ratio: 1; border-radius: 50%; background: var(--pick); }
+.wall.large .tile.is-pick { border-color: var(--pick-edge); }
+.wall.large .tile.is-pick::after { background: var(--on-pick); }
+.wall.large .tile.is-open { border-color: var(--line); }
+.wall.large .tile.is-open::after { display: none; }
+.wall.large .tile.is-open .n { display: none; }
+.wall.large .tile.is-open .glyph { display: block; }
+.wall.large .tile.has-car { background: var(--surface); border-color: var(--car); }
+.wall.large .tile.is-mark { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--ink); }
+.wall.large .tile.is-final { box-shadow: 0 0 0 3px var(--bg), 0 0 0 7px var(--win); }
+.key { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.88rem; color: var(--muted); }
+.key span { display: inline-flex; align-items: center; gap: 7px; }
+.key i { width: 11px; height: 14px; border-radius: 2px 2px 0 0; display: inline-block; }
+.key .k-closed { background: var(--door); }
+.key .k-pick { background: var(--pick); }
+.key .k-open { background: var(--open); border: 1px solid var(--line); }
+.key .k-car { background: var(--car); }
+
+.sec { border-top: 3px solid var(--ink); padding-top: 14px; display: flex; flex-direction: column; gap: 12px; }
+.sec-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+h2 { font-family: var(--font-display); font-weight: 600; font-size: 1.3rem; line-height: 1.2; margin: 0; }
+.sec p, .stage p { margin: 0; max-width: 64ch; }
+.note { color: var(--muted); font-size: 0.93rem; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 8px 0 8px 12px; border-bottom: 1px solid var(--line); }
+th:first-child, td:first-child { text-align: left; padding-left: 0; }
+thead th { font: 400 0.78rem var(--font-data); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+tbody td { font-family: var(--font-data); }
+tbody td:first-child { font-family: var(--font-body); font-weight: 600; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; }
+.dot.stay { background: var(--stay); }
+.dot.switch { background: var(--switch); }
+.results { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.res { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.res .name { font-weight: 600; }
+.res .val { font-family: var(--font-display); font-weight: 800; font-size: clamp(1.8rem, 5.6vw, 2.5rem); line-height: 1; font-variant-numeric: tabular-nums; }
+.res.stay .val { color: var(--stay); }
+.res.switch .val { color: var(--switch); }
+.res .sub { font: 400 0.82rem var(--font-data); color: var(--muted); white-space: pre-line; }
+.chart-box { width: 100%; height: 220px; }
+#chart { width: 100%; height: 100%; display: block; }
+footer { text-align: center; font-size: 0.85rem; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .tile { transition: none; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="goat" viewBox="0 0 24 24">
+    <path fill="currentColor" d="M9.2 8.2C6.6 6.4 5.6 3.6 6.6 1.2c1.4 1.6 3 3.4 4.8 5.6z"/>
+    <path fill="currentColor" d="M14.8 8.2c2.6-1.8 3.6-4.6 2.6-7-1.4 1.6-3 3.4-4.8 5.6z"/>
+    <path fill="currentColor" d="M7.4 9.6 2.2 9c.6 2.2 2.6 3.4 5 3z"/>
+    <path fill="currentColor" d="M16.6 9.6l5.2-.6c-.6 2.2-2.6 3.4-5 3z"/>
+    <path fill="currentColor" d="M7 8h10l-1.6 9.2a3.45 3.45 0 0 1-6.8 0z"/>
+    <path fill="currentColor" d="M10.6 20.2h2.8L12 23.4z"/>
+  </symbol>
+  <symbol id="car" viewBox="0 0 24 24">
+    <path style="fill:var(--car)" d="M3 13.2 5.4 7.6A2.6 2.6 0 0 1 7.8 6h8.4a2.6 2.6 0 0 1 2.4 1.6l2.4 5.6A2 2 0 0 1 22 15v3.4H2V15a2 2 0 0 1 1-1.8z"/>
+    <path style="fill:var(--surface)" d="M7.2 12.2 8.6 8.4h6.8l1.4 3.8z"/>
+    <circle style="fill:var(--ink)" cx="6.8" cy="18.6" r="2.4"/>
+    <circle style="fill:var(--ink)" cx="17.2" cy="18.6" r="2.4"/>
+  </symbol>
+</svg>
+
+<div class="wrap">
+  <header class="top">
+    <h1>Monty Hall with <span class="door-chip" id="chip">3</span> doors</h1>
+    <p class="lede" id="lede"></p>
+    <div class="setup">
+      <span class="label" id="doorsLabel">How many doors?</span>
+      <div class="seg big" role="group" aria-labelledby="doorsLabel" id="doorSeg"></div>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="stage" aria-label="Game">
+      <div class="banner" id="banner" data-state="pick" aria-live="polite">
+        <span class="label" id="step"></span>
+        <p class="msg" id="msg"></p>
+      </div>
+
+      <div class="strip">
+        <div class="slot">
+          <div class="door is-empty" id="bigPick" aria-hidden="true"><span class="num">?</span><svg class="glyph" viewBox="0 0 24 24"><use href="#goat"></use></svg></div>
+          <div class="slot-text">
+            <span class="label">Your pick</span>
+            <span class="slot-name" id="pickName"></span>
+            <div class="slot-act" id="pickAct"></div>
+          </div>
+        </div>
+        <div class="slot">
+          <div class="door is-empty" id="bigKeep" aria-hidden="true"><span class="num">?</span><svg class="glyph" viewBox="0 0 24 24"><use href="#goat"></use></svg></div>
+          <div class="slot-text">
+            <span class="label">Left shut by host</span>
+            <span class="slot-name" id="keepName"></span>
+            <div class="slot-act" id="keepAct"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="actions">
+        <div class="actions" id="actPick">
+          <button type="button" class="btn ghost" id="btnRandom">Pick a random door</button>
+          <form id="numForm" novalidate>
+            <label class="label" for="doorNum">Door no.</label>
+            <input type="number" id="doorNum" min="1" step="1" inputmode="numeric">
+            <button type="submit" class="btn ghost" id="btnNum">Pick</button>
+          </form>
+          <span class="err" id="numErr" role="alert"></span>
+        </div>
+        <p class="note" id="actDecide" hidden>You can also click either of the two ringed doors.</p>
+        <button type="button" class="btn" id="btnAgain" hidden>Play again</button>
+      </div>
+
+      <div class="wall" id="wall"></div>
+      <div class="key" aria-hidden="true">
+        <span><i class="k-closed"></i>Closed</span>
+        <span><i class="k-pick"></i>Your pick</span>
+        <span><i class="k-open"></i>Opened by the host</span>
+        <span><i class="k-car"></i>Car</span>
+      </div>
+      <p class="note" id="wallNote"></p>
+    </section>
+
+    <aside class="side">
+      <section class="sec">
+        <div class="sec-head">
+          <h2 id="tallyTitle">Your games</h2>
+          <button type="button" class="btn ghost small" id="resetTally">Reset</button>
+        </div>
+        <table>
+          <thead><tr><th scope="col">Strategy</th><th scope="col">Games</th><th scope="col">Wins</th><th scope="col">Win rate</th></tr></thead>
+          <tbody>
+            <tr><td><span class="dot stay"></span>Stay</td><td id="tStayG">0</td><td id="tStayW">0</td><td id="tStayR">–</td></tr>
+            <tr><td><span class="dot switch"></span>Switch</td><td id="tSwG">0</td><td id="tSwW">0</td><td id="tSwR">–</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="sec">
+        <div class="sec-head">
+          <h2>Auto-run</h2>
+          <button type="button" class="btn small" id="runSim">Run again</button>
+        </div>
+        <p class="note">The computer plays the game many times and scores both strategies on the same games.</p>
+        <div class="setup">
+          <span class="label" id="gamesLabel">Games</span>
+          <div class="seg" role="group" aria-labelledby="gamesLabel" id="gameSeg">
+            <button type="button" data-g="1000" aria-pressed="false">1,000</button>
+            <button type="button" data-g="10000" aria-pressed="true">10,000</button>
+            <button type="button" data-g="100000" aria-pressed="false">100,000</button>
+          </div>
+        </div>
+        <div class="results">
+          <div class="res stay"><span class="name">Stay wins</span><span class="val" id="simStay">–</span><span class="sub" id="simStaySub"></span></div>
+          <div class="res switch"><span class="name">Switch wins</span><span class="val" id="simSw">–</span><span class="sub" id="simSwSub"></span></div>
+        </div>
+        <div class="chart-box"><canvas id="chart" role="img" aria-label="Running win rate for stay and switch"></canvas></div>
+        <p class="note" id="chartNote"></p>
+      </section>
+
+      <section class="sec">
+        <h2>Why switching wins</h2>
+        <p id="why"></p>
+      </section>
+    </aside>
+  </main>
+  <footer>Monty Hall · an Arguelings game</footer>
+</div>
+
+<script>
+(function () {
+  const COUNTS = [3, 4, 10, 100, 1000];
+  let DOORS = 3;
+  const $ = (id) => document.getElementById(id);
+  const nf = new Intl.NumberFormat('en-US');
+  const rand = (n) => Math.floor(Math.random() * n);
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const pct = (v) => { const p = v * 100; return (Math.abs(p - Math.round(p)) < 1e-9 ? Math.round(p) : p.toFixed(p < 1 || p > 99 ? 1 : 1)) + '%'; };
+  const pct1 = (v) => (v * 100).toFixed(1) + '%';
+  const pct2 = (v) => (v * 100).toFixed(2) + '%';
+  const doors = (n) => n === 1 ? '1 door' : nf.format(n) + ' doors';
+
+  const state = { car: 0, pick: null, other: null, final: null, kind: null, phase: 'pick' };
+  let tally;
+  let simGames = 10000, sim = null, simShown = 0, simRaf = 0;
+  const wallEl = $('wall');
+  let tiles = [];
+
+  $('doorSeg').innerHTML = COUNTS.map((n) => '<button type="button" data-n="' + n + '" aria-pressed="false">' + nf.format(n) + '</button>').join('');
+
+  function cols() {
+    if (DOORS <= 4) return DOORS;
+    if (DOORS <= 10) return 5;
+    if (DOORS <= 100) return 10;
+    return wallEl.parentElement.clientWidth >= 480 ? 40 : 25;
+  }
+  function size() { return DOORS <= 10 ? 'large' : DOORS <= 100 ? 'mid' : 'tiny'; }
+
+  function buildWall() {
+    const sz = size();
+    wallEl.className = 'wall ' + sz;
+    wallEl.style.setProperty('--cols', cols());
+    wallEl.style.setProperty('--gap', sz === 'large' ? '18px' : sz === 'mid' ? '5px' : '2px');
+    wallEl.style.setProperty('--fs', sz === 'large' ? '28px' : '12px');
+    const showNum = DOORS <= 100;
+    const showGlyph = DOORS <= 10;
+    wallEl.innerHTML = '';
+    tiles = [];
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < DOORS; i++) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'tile';
+      if (DOORS > 100) b.tabIndex = -1;
+      b.dataset.i = i;
+      b.setAttribute('aria-label', 'Door ' + (i + 1));
+      if (showNum) { const s = document.createElement('span'); s.className = 'n'; s.textContent = i + 1; b.appendChild(s); }
+      if (showGlyph) b.insertAdjacentHTML('beforeend', '<svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#goat"></use></svg>');
+      frag.appendChild(b);
+      tiles.push(b);
+    }
+    wallEl.appendChild(frag);
+  }
+
+  function setDoors(n, fromHash) {
+    DOORS = n;
+    $('doorSeg').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.n === n)));
+    $('chip').textContent = nf.format(n);
+    $('lede').textContent = 'One door hides a car. The other ' + nf.format(n - 1) + ' hide goats. Pick a door, watch the host open ' +
+      (n - 2 === 1 ? 'one of the others' : nf.format(n - 2) + ' of the others') + ', then decide whether to stay or switch.';
+    $('doorNum').max = n;
+    $('doorNum').placeholder = '1–' + n;
+    $('tallyTitle').textContent = 'Your games with ' + doors(n);
+    $('wallNote').textContent = n > 100 ? 'Each tile is one door. Door 1 is at the top left and the numbers run left to right.' : 'Click a door to pick it.';
+    const stayP = pct(1 / n), swP = pct((n - 1) / n);
+    $('chartNote').textContent = 'Running win rate as games add up. Dashed lines mark the rates the maths predicts: ' + stayP + ' for staying, ' + swP + ' for switching.';
+    $('why').textContent = n === 3
+      ? 'Your first pick is right 1 time in 3. The other 2 doors together hold the car 2 times in 3. The host knows where the car is and never opens it, so when he opens a goat door from that pair, the whole 2 in 3 moves to the one door he left shut. Staying keeps your 1 in 3. Switching takes the 2 in 3.'
+      : 'Your first pick is right 1 time in ' + nf.format(n) + '. The other ' + nf.format(n - 1) + ' doors together hold the car ' + nf.format(n - 1) + ' times in ' + nf.format(n) +
+        '. The host knows where the car is and never opens it, so when he clears ' + nf.format(n - 2) + ' goats out of that group, the whole ' + swP +
+        ' ends up behind the one door he left shut. Staying keeps your original ' + stayP + '. Switching takes the rest.';
+    if (!fromHash) { try { history.replaceState(null, '', '#doors-' + n); } catch (e) {} }
+    tally = { stay: { g: 0, w: 0 }, switch: { g: 0, w: 0 } };
+    renderTally();
+    buildWall();
+    newGame();
+    runSim();
+  }
+
+  function setBig(el, kind, num) {
+    el.className = 'door' + ({ empty: ' is-empty', pick: ' is-pick', closed: '', goat: ' is-open', car: ' is-open has-car' })[kind];
+    el.querySelector('.num').textContent = num == null ? '?' : num;
+    el.querySelector('use').setAttribute('href', kind === 'car' ? '#car' : '#goat');
+  }
+
+  function preview(i) {
+    if (state.phase !== 'pick') return;
+    if (i == null) { setBig($('bigPick'), 'empty', null); $('pickName').textContent = 'Not picked yet'; }
+    else { setBig($('bigPick'), 'empty', i + 1); $('pickName').textContent = 'Door ' + (i + 1); }
+  }
+
+  function newGame() {
+    state.car = rand(DOORS);
+    state.pick = state.other = state.final = state.kind = null;
+    state.phase = 'pick';
+    render(false);
+  }
+
+  function choose(i) {
+    if (state.phase !== 'pick') return;
+    state.pick = i;
+    if (i === state.car) { let o = rand(DOORS - 1); if (o >= i) o++; state.other = o; }
+    else state.other = state.car;
+    state.phase = 'decide';
+    render(true);
+  }
+
+  function decide(kind) {
+    if (state.phase !== 'decide') return;
+    state.kind = kind;
+    state.final = kind === 'stay' ? state.pick : state.other;
+    tally[kind].g++;
+    if (state.final === state.car) tally[kind].w++;
+    state.phase = 'done';
+    render(false);
+    renderTally();
+  }
+
+  function slotButton(host, text, cls, kind) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn mid ' + cls; b.textContent = text;
+    b.addEventListener('click', () => decide(kind));
+    host.appendChild(b);
+  }
+  function slotTag(host) { const s = document.createElement('span'); s.className = 'tag'; s.textContent = 'Your final door'; host.appendChild(s); }
+
+  function render(stagger) {
+    const { car, pick, other, final, phase } = state;
+    const animate = stagger && !reduceMotion.matches;
+    const delay = DOORS > 100 ? 1.1 : DOORS > 10 ? 12 : 250;
+    let k = 0;
+    tiles.forEach((el, i) => {
+      const remaining = i === pick || i === other;
+      const open = phase === 'done' || (phase === 'decide' && !remaining);
+      el.classList.toggle('is-open', open);
+      el.classList.toggle('is-pick', phase === 'decide' && i === pick);
+      el.classList.toggle('is-keep', phase === 'decide' && i === other);
+      el.classList.toggle('has-car', phase === 'done' && i === car);
+      el.classList.toggle('is-mark', phase !== 'pick' && remaining);
+      el.classList.toggle('is-live', phase === 'decide' && remaining);
+      el.classList.toggle('is-final', phase === 'done' && i === final);
+      el.style.transitionDelay = (animate && open) ? (k++ * delay).toFixed(0) + 'ms' : '';
+      el.disabled = open;
+      const u = el.querySelector('use');
+      if (u) u.setAttribute('href', phase === 'done' && i === car ? '#car' : '#goat');
+    });
+
+    const banner = $('banner'), step = $('step'), msg = $('msg');
+    const pickAct = $('pickAct'), keepAct = $('keepAct');
+    pickAct.textContent = ''; keepAct.textContent = '';
+    $('actPick').hidden = phase !== 'pick';
+    $('actDecide').hidden = phase !== 'decide';
+    $('btnAgain').hidden = phase !== 'done';
+    $('numErr').textContent = '';
+
+    if (phase === 'pick') {
+      banner.dataset.state = 'pick';
+      step.textContent = 'Step 1 of 2 · Pick';
+      msg.textContent = 'Click any door, or type a door number. One of the ' + nf.format(DOORS) + ' hides the car.';
+      setBig($('bigPick'), 'empty', null);
+      setBig($('bigKeep'), 'empty', null);
+      $('pickName').textContent = 'Not picked yet';
+      $('keepName').textContent = 'Shows up after you pick';
+    } else if (phase === 'decide') {
+      banner.dataset.state = 'decide';
+      step.textContent = 'Step 2 of 2 · Stay or switch';
+      const opened = DOORS - 2;
+      msg.textContent = 'You picked door ' + (pick + 1) + '. The host knows where the car is and opened ' +
+        (opened === 1 ? 'one other door: a goat' : nf.format(opened) + ' other doors, all goats') + '. Door ' + (other + 1) + ' is the only other door still closed.';
+      setBig($('bigPick'), 'pick', pick + 1);
+      setBig($('bigKeep'), 'closed', other + 1);
+      $('pickName').textContent = 'Door ' + (pick + 1);
+      $('keepName').textContent = 'Door ' + (other + 1);
+      slotButton(pickAct, 'Stay', 'stay', 'stay');
+      slotButton(keepAct, 'Switch', 'switch', 'switch');
+    } else {
+      const won = final === car;
+      const verb = state.kind === 'stay' ? 'stayed with' : 'switched to';
+      banner.dataset.state = won ? 'win' : 'lose';
+      step.textContent = won ? 'Result · Won' : 'Result · Lost';
+      msg.textContent = won ? 'You ' + verb + ' door ' + (final + 1) + ' and won the car.'
+        : 'You ' + verb + ' door ' + (final + 1) + ' and got a goat. The car was behind door ' + (car + 1) + '.';
+      setBig($('bigPick'), pick === car ? 'car' : 'goat', pick + 1);
+      setBig($('bigKeep'), other === car ? 'car' : 'goat', other + 1);
+      $('bigPick').classList.toggle('is-final', final === pick);
+      $('bigKeep').classList.toggle('is-final', final === other);
+      $('pickName').textContent = 'Door ' + (pick + 1) + ' · ' + (pick === car ? 'car' : 'goat');
+      $('keepName').textContent = 'Door ' + (other + 1) + ' · ' + (other === car ? 'car' : 'goat');
+      slotTag(final === pick ? pickAct : keepAct);
+    }
+  }
+
+  wallEl.addEventListener('click', (e) => {
+    const el = e.target.closest('.tile');
+    if (!el || el.disabled) return;
+    const i = Number(el.dataset.i);
+    if (state.phase === 'pick') choose(i);
+    else if (state.phase === 'decide') decide(i === state.pick ? 'stay' : 'switch');
+  });
+  wallEl.addEventListener('mouseover', (e) => { const el = e.target.closest('.tile'); if (el) preview(Number(el.dataset.i)); });
+  wallEl.addEventListener('mouseleave', () => preview(null));
+
+  $('btnRandom').addEventListener('click', () => choose(rand(DOORS)));
+  $('btnAgain').addEventListener('click', newGame);
+  $('numForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = Number($('doorNum').value);
+    if (!Number.isInteger(v) || v < 1 || v > DOORS) { $('numErr').textContent = 'Enter a whole number from 1 to ' + DOORS + '.'; return; }
+    $('doorNum').value = '';
+    choose(v - 1);
+  });
+
+  function renderTally() {
+    const rate = (t) => t.g ? pct1(t.w / t.g) : '–';
+    $('tStayG').textContent = nf.format(tally.stay.g);
+    $('tStayW').textContent = nf.format(tally.stay.w);
+    $('tStayR').textContent = rate(tally.stay);
+    $('tSwG').textContent = nf.format(tally.switch.g);
+    $('tSwW').textContent = nf.format(tally.switch.w);
+    $('tSwR').textContent = rate(tally.switch);
+  }
+  $('resetTally').addEventListener('click', () => { tally = { stay: { g: 0, w: 0 }, switch: { g: 0, w: 0 } }; renderTally(); });
+
+  function runSim() {
+    const N = simGames, D = DOORS;
+    const stepSize = Math.max(1, Math.floor(N / 400));
+    const pts = [];
+    let s = 0;
+    for (let i = 1; i <= N; i++) {
+      if (rand(D) === rand(D)) s++;
+      if (i % stepSize === 0 || i === N || i <= 20) pts.push([i, s]);
+    }
+    sim = { N, D, pts };
+    cancelAnimationFrame(simRaf);
+    if (reduceMotion.matches) { simShown = pts.length; paintSim(); return; }
+    const t0 = performance.now(), dur = 1100;
+    const tick = (t) => {
+      const p = Math.min(1, (t - t0) / dur);
+      simShown = Math.max(1, Math.round(p * pts.length));
+      paintSim();
+      if (p < 1) simRaf = requestAnimationFrame(tick);
+    };
+    simRaf = requestAnimationFrame(tick);
+  }
+
+  function paintSim() {
+    if (!sim) return;
+    const [i, s] = sim.pts[Math.min(simShown, sim.pts.length) - 1];
+    $('simStay').textContent = pct2(s / i);
+    $('simSw').textContent = pct2((i - s) / i);
+    $('simStaySub').textContent = nf.format(s) + ' of ' + nf.format(i) + '\nexpected ' + pct(1 / sim.D);
+    $('simSwSub').textContent = nf.format(i - s) + ' of ' + nf.format(i) + '\nexpected ' + pct((sim.D - 1) / sim.D);
+    $('chart').setAttribute('aria-label', 'After ' + nf.format(i) + ' games with ' + doors(sim.D) + ', staying won ' + pct2(s / i) + ' and switching won ' + pct2((i - s) / i) + '.');
+    drawChart();
+  }
+
+  function drawChart() {
+    const c = $('chart');
+    const r = c.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const dpr = window.devicePixelRatio || 1;
+    const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    const ctx = c.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, r.width, r.height);
+    const cs = getComputedStyle(document.documentElement);
+    const tok = (name) => cs.getPropertyValue(name).trim();
+    const col = { line: tok('--line'), muted: tok('--muted'), bg: tok('--bg'), stay: tok('--stay'), sw: tok('--switch') };
+    const fontData = tok('--font-data');
+    const W = r.width, H = r.height, pad = { l: 40, r: 10, t: 12, b: 26 };
+    const N = sim ? sim.N : simGames;
+    const x = (i) => pad.l + ((i - 1) / Math.max(1, N - 1)) * (W - pad.l - pad.r);
+    const y = (v) => pad.t + (1 - v) * (H - pad.t - pad.b);
+    ctx.font = '400 11px ' + fontData;
+    ctx.lineWidth = 1;
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'right';
+    [0, 0.25, 0.5, 0.75, 1].forEach((v) => {
+      ctx.strokeStyle = col.line;
+      ctx.beginPath(); ctx.moveTo(pad.l, y(v)); ctx.lineTo(W - pad.r, y(v)); ctx.stroke();
+      ctx.fillStyle = col.muted;
+      ctx.fillText(v * 100 + '%', pad.l - 8, y(v));
+    });
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = col.muted;
+    ctx.textAlign = 'left'; ctx.fillText('game 1', pad.l, H - 6);
+    ctx.textAlign = 'center'; ctx.fillText(nf.format(Math.round(N / 2)), x(N / 2), H - 6);
+    ctx.textAlign = 'right'; ctx.fillText(nf.format(N), W - pad.r, H - 6);
+    if (!sim) return;
+    ctx.setLineDash([4, 4]);
+    ctx.globalAlpha = 0.6;
+    [[1 / sim.D, col.stay], [(sim.D - 1) / sim.D, col.sw]].forEach(([v, color]) => {
+      ctx.strokeStyle = color;
+      ctx.beginPath(); ctx.moveTo(pad.l, y(v)); ctx.lineTo(W - pad.r, y(v)); ctx.stroke();
+    });
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+    const shown = sim.pts.slice(0, simShown);
+    if (!shown.length) return;
+    const series = [
+      { name: 'Stay', color: col.stay, val: (p) => p[1] / p[0], above: sim.D > 2 ? false : true },
+      { name: 'Switch', color: col.sw, val: (p) => 1 - p[1] / p[0], above: true }
+    ];
+    ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    series.forEach((sr) => {
+      ctx.strokeStyle = sr.color;
+      ctx.beginPath();
+      shown.forEach((p, idx) => { const px = x(p[0]), py = y(sr.val(p)); idx ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
+      ctx.stroke();
+    });
+    ctx.font = '500 12px ' + fontData;
+    series.forEach((sr) => {
+      const last = shown[shown.length - 1];
+      const px = x(last[0]), v = sr.val(last), py = y(v);
+      ctx.fillStyle = sr.color;
+      ctx.beginPath(); ctx.arc(px, py, 3.5, 0, Math.PI * 2); ctx.fill();
+      let ly = sr.above ? py - 9 : py + 18;
+      if (ly < pad.t + 10) ly = py + 18;
+      if (ly > H - pad.b - 4) ly = py - 9;
+      const right = px > W / 2;
+      ctx.textAlign = right ? 'right' : 'left';
+      const lx = right ? px - 2 : px + 6;
+      const text = sr.name + ' ' + pct2(v);
+      ctx.lineWidth = 4; ctx.strokeStyle = col.bg; ctx.strokeText(text, lx, ly);
+      ctx.fillText(text, lx, ly);
+    });
+  }
+
+  $('doorSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && +b.dataset.n !== DOORS) setDoors(+b.dataset.n); });
+  $('gameSeg').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    $('gameSeg').querySelectorAll('button').forEach((o) => o.setAttribute('aria-pressed', o === b ? 'true' : 'false'));
+    simGames = Number(b.dataset.g);
+    runSim();
+  });
+  $('runSim').addEventListener('click', runSim);
+
+  let lastCols = 0;
+  if (window.ResizeObserver) new ResizeObserver(() => {
+    drawChart();
+    const c = cols(); if (c !== lastCols) { lastCols = c; wallEl.style.setProperty('--cols', c); }
+  }).observe(wallEl.parentElement);
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => drawChart());
+  new MutationObserver(() => drawChart()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => drawChart());
+
+  const fromHash = () => { const m = location.hash.match(/^#doors-(\d+)$/); const n = m ? +m[1] : 0; return COUNTS.includes(n) ? n : 0; };
+  window.addEventListener('hashchange', () => { const n = fromHash(); if (n && n !== DOORS) setDoors(n, true); });
+  setDoors(fromHash() || 3, true);
+})();
+</script>
+</body>
+</html>
