@@ -47,6 +47,11 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-body); 
 @media (min-width: 720px) { .wrap { padding-inline: 32px; } }
 
 .top { display: flex; flex-direction: column; gap: 8px; }
+.stage > .wall { order: 1; }
+.stage > .strip { order: 2; }
+.stage > .actions { order: 3; }
+.stage > .key { order: 4; }
+.stage > #wallNote { order: 5; }
 .headrow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; }
 h1 { font-family: var(--font-display); font-weight: 800; font-size: clamp(1.6rem, 3.6vw, 2.4rem); line-height: 1.05; letter-spacing: -0.02em; margin: 0; text-wrap: balance; }
 .door-chip { display: inline-block; position: relative; background: var(--door); color: var(--on-door); border: 3px solid var(--door-edge); border-radius: 6px 6px 2px 2px; padding: 0.02em 0.5em 0.02em 0.28em; font-variant-numeric: tabular-nums; }
